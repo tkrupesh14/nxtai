@@ -33,6 +33,8 @@ const nextConfig = {
     // prefixes (proxy.ts redirects those to their own subdomain first).
     const shared = "(?!(?:api|_next|code|community)(?:/|$)|(?:code-runner\\.html|manifest\\.webmanifest|icon\\.svg|apple-icon|apple-icon\\.png|favicon\\.ico)$)"
     return {
+      // SilentType, a standalone page (public/silent/index.html).
+      afterFiles: [{ source: "/silent", destination: "/silent/index.html" }],
       beforeFiles: [
         ["code.krpex.in", "/code"],
         ["community.krpex.in", "/community"],

@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>SilentType — mouth a word, it types</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --text:#e8eaf0; --muted:#8b93a5; --accent:#5b8cff; --good:#3ecf8e; --warn:#f5a524; --bad:#ff5d5d;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  main{max-width:520px;margin:0 auto;padding:14px}
+  header{display:flex;align-items:center;justify-content:space-between;margin:4px 0 12px}
+  h1{font-size:19px;margin:0;letter-spacing:.2px}
+  h1 span{color:var(--accent)}
+  .pill{font-size:12px;padding:4px 10px;border-radius:99px;background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+  .pill.live{color:var(--good);border-color:#24553f}
+  .pill.seg{color:var(--warn);border-color:#5a4415}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .muted{color:var(--muted)} .small{font-size:13px}
+  button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);
+    border-radius:10px;padding:10px 14px;cursor:pointer}
+  button:active{transform:scale(.98)}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+  button.danger{color:var(--bad)}
+  button:disabled{opacity:.45}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .grow{flex:1}
+  #intro ol{padding-left:20px;margin:8px 0 14px} #intro li{margin:4px 0}
+  .cam{position:relative;width:100%;aspect-ratio:4/3;background:#000;border-radius:12px;overflow:hidden}
+  .mirror{position:absolute;inset:0;transform:scaleX(-1)}
+  video,canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .camlabel{position:absolute;left:10px;bottom:10px;font-size:13px;background:rgba(0,0,0,.6);
+    padding:4px 10px;border-radius:99px}
+  .meter{position:relative;height:10px;background:var(--panel2);border-radius:99px;margin-top:10px;overflow:hidden}
+  .meter i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--accent);border-radius:99px;transition:width .06s}
+  .meter b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--warn)}
+  .tabs{display:flex;background:var(--panel2);border-radius:12px;padding:4px;margin-bottom:12px}
+  .tabs button{flex:1;border:0;background:transparent;color:var(--muted)}
+  .tabs button.on{background:var(--panel);color:var(--text);font-weight:600}
+  #out{min-height:96px;font-size:22px;line-height:1.35;padding:12px;background:var(--panel2);
+    border-radius:10px;word-wrap:break-word;white-space:pre-wrap}
+  #out:empty::before{content:"Your words appear here…";color:var(--muted);font-size:16px}
+  .result{display:flex;align-items:baseline;gap:10px;margin:12px 0 6px;min-height:30px}
+  .result .w{font-size:22px;font-weight:700}
+  .result .c{font-size:13px;color:var(--muted)}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{padding:7px 12px;border-radius:99px;font-size:14px}
+  .hold{width:100%;padding:22px;font-size:17px;font-weight:600;margin-top:12px;user-select:none;-webkit-user-select:none;touch-action:none}
+  .hold.down{background:var(--warn);border-color:var(--warn);color:#111}
+  .seg{display:flex;background:var(--panel2);border-radius:10px;padding:3px}
+  .seg button{border:0;background:transparent;padding:7px 12px;color:var(--muted)}
+  .seg button.on{background:var(--panel);color:var(--text)}
+  label.t{display:flex;align-items:center;gap:8px;font-size:14px}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  input[type=text]{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);
+    border-radius:10px;padding:10px 12px;min-width:0}
+  .word{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+  .word:last-child{border-bottom:0}
+  .word .n{flex:1;font-weight:600}
+  .dots{letter-spacing:2px;color:var(--good);font-size:13px}
+  .dots .e{color:var(--line)}
+  .word button{padding:7px 12px;font-size:14px}
+  .word button.arm{background:var(--warn);border-color:var(--warn);color:#111}
+  #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(40px);
+    background:#fff;color:#111;padding:10px 16px;border-radius:99px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;max-width:90vw;text-align:center}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .hidden{display:none!important}
+  .err{color:var(--bad)}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Silent<span>Type</span></h1>
+    <span id="status" class="pill">offline</span>
+  </header>
+
+  <section id="intro" class="card">
+    <strong>Mouth words silently, and they get typed.</strong>
+    <p class="muted small" style="margin:6px 0 0">Your front camera reads your lips on the phone, and nothing is uploaded. Connect your earpods to hear each word read back.</p>
+    <ol class="small">
+      <li>Hold the phone at face height in good light.</li>
+      <li>Keep your mouth closed and still for 2 seconds while it calibrates.</li>
+      <li>In the <b>Train</b> tab, mouth each word 3 times.</li>
+      <li>In the <b>Type</b> tab, mouth any trained word to type it.</li>
+    </ol>
+    <button id="startBtn" class="primary" style="width:100%">Start camera</button>
+    <p id="startErr" class="err small hidden"></p>
+  </section>
+
+  <section id="app" class="hidden">
+    <div class="card" style="padding:10px">
+      <div class="cam">
+        <div class="mirror"><video id="video" playsinline muted autoplay></video><canvas id="overlay"></canvas></div>
+        <div id="camLabel" class="camlabel">Loading model…</div>
+      </div>
+      <div class="meter" title="Mouth activity"><i id="meterFill"></i><b id="meterThr"></b></div>
+    </div>
+
+    <div class="tabs">
+      <button data-tab="type" class="on">Type</button>
+      <button data-tab="train">Train <span id="trainBadge"></span></button>
+      <button data-tab="settings">Settings</button>
+    </div>
+
+    <!-- TYPE -->
+    <div id="tab-type" class="card">
+      <div id="out"></div>
+      <div class="result"><span id="resWord" class="w"></span><span id="resConf" class="c"></span></div>
+      <div id="altWrap" class="hidden">
+        <div class="muted small" style="margin-bottom:6px">Wrong word? Tap the right one and it learns from that sample:</div>
+        <div id="alts" class="chips"></div>
+      </div>
+      <button id="holdBtn" class="hold hidden">Hold while mouthing a word</button>
+      <div class="row" style="margin-top:12px">
+        <button id="bkBtn">⌫ Word</button>
+        <button id="clrBtn">Clear</button>
+        <button id="copyBtn" class="grow">Copy text</button>
+      </div>
+      <p class="muted small" style="margin:10px 0 0">Tip: train the word <b>delete</b> to erase the last word by mouthing it.</p>
+    </div>
+
+    <!-- TRAIN -->
+    <div id="tab-train" class="card hidden">
+      <p class="small muted" style="margin-top:0">Tap <b>Record</b>, then mouth the word clearly 3 times with a short pause between each. Exaggerate the lip movements a little. Each word needs at least 2 samples.</p>
+      <div id="words"></div>
+      <form id="addForm" class="row" style="margin-top:12px">
+        <input id="addInput" type="text" class="grow" placeholder="Add a word or short phrase" maxlength="24" autocomplete="off">
+        <button type="submit">Add</button>
+      </form>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="tab-settings" class="card hidden">
+      <div class="row" style="justify-content:space-between;margin-bottom:14px">
+        <span>Capture mode</span>
+        <div class="seg" id="modeSeg"><button data-mode="auto" class="on">Auto</button><button data-mode="hold">Hold button</button></div>
+      </div>
+      <p class="muted small" style="margin-top:-6px">Auto starts capturing when your lips move. Use Hold if it triggers too often.</p>
+      <label class="small">Sensitivity <span id="sensVal" class="muted"></span></label>
+      <input id="sens" type="range" min="0.5" max="2" step="0.05" value="1">
+      <label class="t" style="margin:14px 0"><input id="ttsChk" type="checkbox" checked> Read each word back (plays in your earpods)</label>
+      <label class="t" style="margin:0 0 14px"><input id="dbgChk" type="checkbox"> Show lip tracking points</label>
+      <div class="row">
+        <button id="calBtn">Recalibrate rest pose</button>
+        <button id="resetBtn" class="danger">Delete all training</button>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<script type="module">
+import { FilesetResolver, FaceLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+
+const WASM  = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+const MODEL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+const STORE = "silenttype.v1";
+const L = 32;                 // resampled sequence length
+const BAND = 8;               // DTW Sakoe-Chiba band
+const QUIET_MS = 420;         // silence that ends a word (auto mode)
+const MIN_FRAMES = 6, MAX_FRAMES = 150;
+const SAMPLES_PER_WORD = 3;
+
+// Mouth-related blendshapes from MediaPipe
+const BS = ["jawOpen","mouthClose","mouthFunnel","mouthPucker","mouthLeft","mouthRight",
+  "mouthSmileLeft","mouthSmileRight","mouthFrownLeft","mouthFrownRight","mouthStretchLeft","mouthStretchRight",
+  "mouthRollLower","mouthRollUpper","mouthShrugLower","mouthShrugUpper","mouthPressLeft","mouthPressRight",
+  "mouthLowerDownLeft","mouthLowerDownRight","mouthUpperUpLeft","mouthUpperUpRight","mouthDimpleLeft","mouthDimpleRight"];
+const LIPS = [61,146,91,181,84,17,314,405,321,375,291,409,270,269,267,0,37,39,40,185];
+const LIPS_IN = [78,95,88,178,87,14,317,402,318,324,308,415,310,311,312,13,82,81,80,191];
+
+const $ = s => document.querySelector(s);
+const video = $("#video"), overlay = $("#overlay"), ctx = overlay.getContext("2d");
+
+// ---------- state ----------
+let landmarker = null, lastVT = -1;
+let words = ["hello","yes","no","thank you","help","delete"];
+let templates = [];            // {w, s:[[...]...]}
+let rest = null, thrOn = 0.12; // rest pose + activity threshold
+let smooth = null;
+let mode = "auto", sens = 1;
+let ttsOn = true, debugPts = false;
+let calib = null;              // {start, buf}
+let inSeg = false, seg = [], pre = [], aboveCount = 0, lastActive = 0;
+let holding = false;
+let armed = null;              // {w, left}
+let intraMean = null;
+let lastTyped = null;          // {w, seq, scores}
+let typed = [];
+
+// ---------- persistence ----------
+function load(){
+  try{
+    const d = JSON.parse(localStorage.getItem(STORE) || "null");
+    if(d){ words = d.words || words; templates = d.templates || []; mode = d.mode || mode;
+      sens = d.sens || sens; ttsOn = d.ttsOn ?? ttsOn; }
+  }catch(e){}
+}
+function save(){
+  try{ localStorage.setItem(STORE, JSON.stringify({words, templates, mode, sens, ttsOn})); }catch(e){}
+}
+
+// ---------- UI helpers ----------
+let toastT;
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.classList.add("show");
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("show"),1800); }
+function setStatus(txt, cls=""){ const s=$("#status"); s.textContent=txt; s.className="pill "+cls; }
+function camLabel(txt){ $("#camLabel").textContent=txt; }
+function speak(text){
+  if(!ttsOn || !("speechSynthesis" in window)) return;
+  try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(text); u.rate=1.05; speechSynthesis.speak(u);}catch(e){}
+}
+
+// ---------- features ----------
+function features(res){
+  const cats = res.faceBlendshapes?.[0]?.categories, lm = res.faceLandmarks?.[0];
+  if(!cats || !lm) return null;
+  const m = {}; for(const c of cats) m[c.categoryName]=c.score;
+  const f = BS.map(n => m[n] || 0);
+  const d = (a,b)=>Math.hypot(lm[a].x-lm[b].x, lm[a].y-lm[b].y);
+  const faceW = d(234,454) || 1;
+  f.push(4*d(13,14)/faceW, 2*d(61,291)/faceW, 4*d(0,17)/faceW);   // geometry: inner opening, width, outer height
+  return f;
+}
+const sub = (a,b)=>a.map((v,i)=>v-b[i]);
+const norm = a=>Math.sqrt(a.reduce((s,v)=>s+v*v,0));
+const dist = (a,b)=>{ let s=0; for(let i=0;i<a.length;i++){ const x=a[i]-b[i]; s+=x*x; } return Math.sqrt(s); };
+
+function resample(seq, n=L){
+  const out=[]; const m=seq.length;
+  for(let i=0;i<n;i++){
+    const t = (m-1)*i/(n-1), k=Math.floor(t), r=t-k, a=seq[k], b=seq[Math.min(k+1,m-1)];
+    out.push(a.map((v,j)=>+(v+(b[j]-v)*r).toFixed(4)));
+  }
+  return out;
+}
+function dtw(a,b){
+  const n=a.length, m=b.length, INF=1e9;
+  let prev=new Float64Array(m+1).fill(INF), cur=new Float64Array(m+1);
+  prev[0]=0;
+  for(let i=1;i<=n;i++){
+    cur.fill(INF);
+    const lo=Math.max(1,i-BAND), hi=Math.min(m,i+BAND);
+    for(let j=lo;j<=hi;j++){
+      cur[j]=dist(a[i-1],b[j-1])+Math.min(prev[j],cur[j-1],prev[j-1]);
+    }
+    [prev,cur]=[cur,prev];
+  }
+  return prev[m]/(n+m);
+}
+
+// ---------- classifier ----------
+function recomputeIntra(){
+  const ds=[];
+  for(let i=0;i<templates.length;i++){
+    let best=Infinity;
+    for(let j=0;j<templates.length;j++) if(i!==j && templates[j].w===templates[i].w)
+      best=Math.min(best, dtw(templates[i].s, templates[j].s));
+    if(best<Infinity) ds.push(best);
+  }
+  intraMean = ds.length ? ds.reduce((a,b)=>a+b,0)/ds.length : null;
+}
+function classify(seq){
+  const by = {};
+  for(const t of templates){ const d=dtw(seq,t.s); if(!(t.w in by) || d<by[t.w]) by[t.w]=d; }
+  const ranked = Object.entries(by).sort((a,b)=>a[1]-b[1]);
+  if(!ranked.length) return null;
+  const [w,best]=ranked[0], second = ranked[1]?.[1] ?? best*2;
+  const margin = 1 - best/second;
+  const limit = (intraMean ?? best) * 2.4;
+  const conf = Math.max(0, Math.min(1, margin*2.2)) * (best<=limit ? 1 : 0.4);
+  const accept = best <= limit && margin > 0.06;
+  return { w, best, conf, accept, ranked };
+}
+function trainedWords(){ const c={}; for(const t of templates) c[t.w]=(c[t.w]||0)+1; return c; }
+
+// ---------- segment handling ----------
+function onSegment(raw){
+  if(raw.length < MIN_FRAMES) return;
+  const seq = resample(raw);
+
+  if(armed){
+    templates.push({w:armed.w, s:seq});
+    armed.left--;
+    const have = trainedWords()[armed.w];
+    toast(`Got sample ${have} for “${armed.w}”`);
+    if(navigator.vibrate) navigator.vibrate(30);
+    if(armed.left<=0){ armed=null; speak("done"); }
+    recomputeIntra(); save(); renderWords();
+    return;
+  }
+
+  const tw = trainedWords();
+  const ready = Object.values(tw).filter(n=>n>=2).length;
+  if(ready < 2){ toast("Train at least 2 words first (Train tab)"); return; }
+
+  const r = classify(seq);
+  if(!r) return;
+  lastTyped = { seq, r };
+  showAlts(r);
+  if(r.accept){
+    commit(r.w);
+    $("#resWord").textContent = r.w;
+    $("#resConf").textContent = Math.round(r.conf*100) + "% sure";
+  }else{
+    $("#resWord").textContent = "?";
+    $("#resConf").textContent = `Not sure. Closest is “${r.w}”`;
+    lastTyped.uncommitted = true;
+  }
+}
+function commit(w){
+  if(w.toLowerCase()==="delete"){ typed.pop(); renderOut(); speak("delete"); return; }
+  typed.push(w); renderOut(); speak(w);
+  if(navigator.vibrate) navigator.vibrate(15);
+}
+function showAlts(r){
+  const box=$("#alts"); box.innerHTML="";
+  r.ranked.slice(0,5).forEach(([w])=>{
+    const b=document.createElement("button"); b.className="chip"; b.textContent=w;
+    b.onclick=()=>correct(w); box.appendChild(b);
+  });
+  $("#altWrap").classList.remove("hidden");
+}
+function correct(w){
+  if(!lastTyped) return;
+  const {seq, r} = lastTyped;
+  if(!lastTyped.uncommitted && r.accept && r.w.toLowerCase()!=="delete") typed.pop();
+  commit(w);
+  if(w!==r.w || !r.accept){ templates.push({w, s:seq}); recomputeIntra(); save(); renderWords(); }
+  $("#resWord").textContent = w; $("#resConf").textContent = "corrected, learned";
+  lastTyped = null; $("#altWrap").classList.add("hidden");
+}
+function renderOut(){ $("#out").textContent = typed.join(" "); }
+
+// ---------- frame loop ----------
+function processFrame(f, res, now){
+  // light smoothing
+  smooth = smooth ? smooth.map((v,i)=>v*0.45+f[i]*0.55) : f.slice();
+  f = smooth;
+
+  if(calib){
+    calib.buf.push(f);
+    const left = Math.max(0, 2000-(now-calib.start));
+    camLabel(`Keep your lips still… ${Math.ceil(left/1000)}`);
+    if(left<=0) finishCalib();
+    return;
+  }
+  if(!rest) return;
+
+  const rel = sub(f, rest);
+  const act = norm(rel);
+  const on = thrOn / sens;
+  $("#meterFill").style.width = Math.min(100, act/(on*3)*100)+"%";
+  $("#meterThr").style.left = (100/3)+"%";
+
+  if(mode==="hold"){
+    if(holding){ seg.push(rel); if(seg.length>MAX_FRAMES*2) seg.shift(); }
+    else if(act < on*0.5) rest = rest.map((v,i)=>v*0.99+f[i]*0.01);
+    return;
+  }
+
+  if(!inSeg){
+    pre.push(rel); if(pre.length>4) pre.shift();
+    if(act > on){ if(++aboveCount>=2){ inSeg=true; seg=pre.slice(); lastActive=now; setStatus("reading…","seg"); camLabel("Reading your lips…"); } }
+    else{
+      aboveCount=0;
+      if(act < on*0.5) rest = rest.map((v,i)=>v*0.99+f[i]*0.01);   // slow drift tracking
+    }
+  }else{
+    seg.push(rel);
+    if(act > on*0.7) lastActive = now;
+    if(now-lastActive > QUIET_MS || seg.length > MAX_FRAMES){
+      const keep = seg.length - Math.max(0, Math.round(QUIET_MS/33) - 2);
+      const s = seg.slice(0, Math.max(keep, 1));
+      inSeg=false; seg=[]; pre=[]; aboveCount=0;
+      setStatus("live","live"); camLabel(armed ? `Recording “${armed.w}”: mouth it` : "Listening for lip movement");
+      onSegment(s);
+    }
+  }
+}
+function finishCalib(){
+  const buf = calib.buf; calib=null;
+  if(buf.length<10){ toast("Couldn't see your face clearly. Try again."); startCalib(); return; }
+  const dim = buf[0].length;
+  rest = Array.from({length:dim},(_,i)=>buf.reduce((s,f)=>s+f[i],0)/buf.length);
+  const ds = buf.map(f=>dist(f,rest));
+  const mu = ds.reduce((a,b)=>a+b,0)/ds.length;
+  const sd = Math.sqrt(ds.reduce((a,b)=>a+(b-mu)**2,0)/ds.length);
+  thrOn = Math.max(0.09, mu + 5*sd);
+  setStatus("live","live"); camLabel("Listening for lip movement");
+  toast("Calibrated");
+}
+function startCalib(){ calib={start:performance.now(), buf:[]}; inSeg=false; seg=[]; setStatus("calibrating"); }
+
+function drawLips(res){
+  ctx.clearRect(0,0,overlay.width,overlay.height);
+  const lm=res.faceLandmarks?.[0]; if(!lm) return;
+  const W=overlay.width,H=overlay.height;
+  const path=(idx,color)=>{ ctx.beginPath(); idx.forEach((k,i)=>{const p=lm[k]; i?ctx.lineTo(p.x*W,p.y*H):ctx.moveTo(p.x*W,p.y*H);}); ctx.closePath(); ctx.strokeStyle=color; ctx.lineWidth=2; ctx.stroke(); };
+  path(LIPS, inSeg||holding ? "#f5a524" : "#5b8cff");
+  path(LIPS_IN, "rgba(255,255,255,.6)");
+  if(debugPts){ ctx.fillStyle="#3ecf8e"; for(const k of [...LIPS,...LIPS_IN]){ const p=lm[k]; ctx.fillRect(p.x*W-1.5,p.y*H-1.5,3,3);} }
+}
+
+let lostSince = 0;
+function loop(){
+  const now = performance.now();
+  if(landmarker && video.readyState>=2 && video.currentTime!==lastVT){
+    lastVT = video.currentTime;
+    if(overlay.width!==video.videoWidth){ overlay.width=video.videoWidth; overlay.height=video.videoHeight; }
+    const res = landmarker.detectForVideo(video, now);
+    const f = features(res);
+    drawLips(res);
+    if(!f){
+      if(!lostSince) lostSince=now;
+      if(now-lostSince>400){ camLabel("Face not found. Move into view."); if(inSeg){ inSeg=false; seg=[]; } }
+    }else{
+      if(lostSince && !calib && !inSeg) camLabel(armed ? `Recording “${armed.w}”: mouth it` : "Listening for lip movement");
+      lostSince=0;
+      processFrame(f, res, now);
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+// ---------- start ----------
+async function start(){
+  const btn=$("#startBtn"); btn.disabled=true; btn.textContent="Starting…";
+  speak(" "); // unlock speech on iOS inside the tap
+  try{
+    if(!window.isSecureContext) throw new Error("This page must be opened over https:// for camera access.");
+    const stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:"user", width:{ideal:640}, height:{ideal:480}}, audio:false});
+    video.srcObject = stream; await video.play();
+    $("#intro").classList.add("hidden"); $("#app").classList.remove("hidden");
+    camLabel("Loading lip model… (first time ~5 MB)");
+    const fs = await FilesetResolver.forVisionTasks(WASM);
+    const opts = d => ({ baseOptions:{modelAssetPath:MODEL, delegate:d}, runningMode:"VIDEO", numFaces:1, outputFaceBlendshapes:true });
+    try{ landmarker = await FaceLandmarker.createFromOptions(fs, opts("GPU")); }
+    catch(e){ landmarker = await FaceLandmarker.createFromOptions(fs, opts("CPU")); }
+    startCalib();
+    requestAnimationFrame(loop);
+  }catch(e){
+    btn.disabled=false; btn.textContent="Start camera";
+    const el=$("#startErr"); el.textContent = e.name==="NotAllowedError" ? "Camera permission was denied. Allow it in your browser settings and try again." : (e.message||String(e));
+    el.classList.remove("hidden");
+    $("#intro").classList.remove("hidden"); $("#app").classList.add("hidden");
+  }
+}
+
+// ---------- render & events ----------
+function renderWords(){
+  const c = trainedWords(), box=$("#words"); box.innerHTML="";
+  for(const w of words){
+    const n=c[w]||0, row=document.createElement("div"); row.className="word";
+    const dots = Array.from({length:Math.max(SAMPLES_PER_WORD,n)},(_,i)=>i<n?"●":'<span class="e">●</span>').join("");
+    row.innerHTML = `<span class="n"></span><span class="dots">${dots}</span>`;
+    row.querySelector(".n").textContent=w;
+    const rec=document.createElement("button");
+    const isArmed = armed && armed.w===w;
+    rec.textContent = isArmed ? `Mouth it (${armed.left})` : (n ? "Add more" : "Record");
+    if(isArmed) rec.className="arm";
+    rec.onclick=()=>{
+      if(isArmed){ armed=null; }
+      else { armed={w, left:SAMPLES_PER_WORD}; if(mode==="hold") toast("Hold the button on the Type tab while mouthing"); else toast(`Mouth “${w}” 3 times, pausing between each`); }
+      camLabel(armed ? `Recording “${armed.w}”: mouth it` : "Listening for lip movement");
+      renderWords();
+    };
+    const del=document.createElement("button"); del.textContent="✕"; del.className="danger"; del.title="Remove word";
+    del.onclick=()=>{ words=words.filter(x=>x!==w); templates=templates.filter(t=>t.w!==w); if(armed?.w===w) armed=null; recomputeIntra(); save(); renderWords(); };
+    row.append(rec,del); box.appendChild(row);
+  }
+  const ready = words.filter(w=>(c[w]||0)>=2).length;
+  $("#trainBadge").textContent = `(${ready}/${words.length})`;
+}
+
+$("#startBtn").onclick = start;
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  for(const t of ["type","train","settings"]) $("#tab-"+t).classList.toggle("hidden", t!==b.dataset.tab);
+});
+document.querySelectorAll("#modeSeg button").forEach(b=>b.onclick=()=>setMode(b.dataset.mode));
+function setMode(m){
+  mode=m; save(); inSeg=false; seg=[];
+  document.querySelectorAll("#modeSeg button").forEach(x=>x.classList.toggle("on",x.dataset.mode===m));
+  $("#holdBtn").classList.toggle("hidden", m!=="hold");
+}
+const hold=$("#holdBtn");
+hold.addEventListener("pointerdown",e=>{ e.preventDefault(); holding=true; seg=[]; hold.classList.add("down"); hold.textContent="Mouthing… release when done"; });
+const release=()=>{ if(!holding) return; holding=false; hold.classList.remove("down"); hold.textContent="Hold while mouthing a word"; const s=seg; seg=[]; onSegment(s); };
+hold.addEventListener("pointerup",release); hold.addEventListener("pointercancel",release); hold.addEventListener("pointerleave",release);
+
+$("#sens").oninput=e=>{ sens=+e.target.value; $("#sensVal").textContent=sens.toFixed(2)+"×"; save(); };
+$("#ttsChk").onchange=e=>{ ttsOn=e.target.checked; save(); };
+$("#dbgChk").onchange=e=>{ debugPts=e.target.checked; };
+$("#calBtn").onclick=()=>{ startCalib(); toast("Keep your lips closed and still"); };
+$("#resetBtn").onclick=()=>{
+  const b=$("#resetBtn");
+  if(b.dataset.confirm){ templates=[]; intraMean=null; save(); renderWords(); b.textContent="Delete all training"; delete b.dataset.confirm; toast("Training deleted"); }
+  else { b.dataset.confirm="1"; b.textContent="Tap again to confirm"; setTimeout(()=>{ b.textContent="Delete all training"; delete b.dataset.confirm; },3000); }
+};
+$("#bkBtn").onclick=()=>{ typed.pop(); renderOut(); };
+$("#clrBtn").onclick=()=>{ typed=[]; renderOut(); $("#resWord").textContent=""; $("#resConf").textContent=""; $("#altWrap").classList.add("hidden"); };
+$("#copyBtn").onclick=async()=>{ try{ await navigator.clipboard.writeText(typed.join(" ")); toast("Copied"); }catch(e){ toast("Couldn't copy. Long-press the text instead."); } };
+$("#addForm").onsubmit=e=>{
+  e.preventDefault(); const v=$("#addInput").value.trim().toLowerCase();
+  if(v && !words.includes(v)){ words.push(v); save(); renderWords(); }
+  $("#addInput").value="";
+};
+
+load(); recomputeIntra();
+$("#sens").value=sens; $("#sensVal").textContent=sens.toFixed(2)+"×"; $("#ttsChk").checked=ttsOn;
+setMode(mode); renderWords();
+</script>
+</body>
+</html>
