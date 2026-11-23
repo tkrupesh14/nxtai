@@ -18,6 +18,8 @@ export default async function AdminEmail() {
   const { data, error } = await getEmailOverview()
   const suppressed = data?.suppressed ?? {}
   const offList = Object.values(suppressed).reduce((a, b) => a + b, 0)
+  const campaigns = (data?.campaigns ?? []).filter((c) => c.kind !== "automatic")
+  const automatic = (data?.campaigns ?? []).filter((c) => c.kind === "automatic")
 
   return (
     <>
@@ -50,7 +52,7 @@ export default async function AdminEmail() {
             Create
           </Button>
         </form>
-        {!data?.campaigns.length ? (
+        {!campaigns.length ? (
           <p className="text-sm text-muted-foreground">No campaigns yet.</p>
         ) : (
           <div className="overflow-x-auto rounded-lg border">
@@ -68,7 +70,7 @@ export default async function AdminEmail() {
                 </tr>
               </thead>
               <tbody className="divide-y tabular-nums">
-                {data.campaigns.map((c) => (
+                {campaigns.map((c) => (
                   <tr key={c.id}>
                     <td className={td}>
                       <Link href={`/admin/email/${c.id}`} className="font-medium hover:underline">
@@ -95,6 +97,50 @@ export default async function AdminEmail() {
           </div>
         )}
       </AdminSection>
+
+      {automatic.length ? (
+        <AdminSection
+          title="Automatic: beta testers"
+          description="Sent on their own to approved testers: the welcome a minute after approval, then up to two reminders to testers who haven't been back or done the three first missions. Came back: on Krpex after the email."
+        >
+          <div className="overflow-x-auto rounded-lg border">
+            <table className="w-full text-sm">
+              <thead className="bg-muted/50 text-xs text-muted-foreground">
+                <tr>
+                  <th className={th}>Email</th>
+                  <th className={th}>Status</th>
+                  <th className={`${th} text-right`}>Sent</th>
+                  <th className={`${th} text-right`}>Opened</th>
+                  <th className={`${th} text-right`}>Clicked</th>
+                  <th className={`${th} text-right`}>Came back</th>
+                  <th className={`${th} text-right`}>Unsubscribed</th>
+                  <th className={`${th} text-right`}>Bounced</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y tabular-nums">
+                {automatic.map((c) => (
+                  <tr key={c.id}>
+                    <td className={td}>
+                      <Link href={`/admin/email/${c.id}`} className="font-medium hover:underline">
+                        {c.name.replace(/ \(automatic\)$/, "")}
+                      </Link>
+                    </td>
+                    <td className={td}>
+                      <Pill tone={c.status === "sending" ? "primary" : "warn"}>{c.status === "sending" ? "On" : "Paused"}</Pill>
+                    </td>
+                    <td className={`${td} text-right`}>{n(c.stats.sent)}</td>
+                    <td className={`${td} text-right`}>{pct(c.stats.opened, c.stats.sent)}</td>
+                    <td className={`${td} text-right`}>{pct(c.stats.clicked, c.stats.sent)}</td>
+                    <td className={`${td} text-right`}>{pct(c.stats.came_back ?? 0, c.stats.sent)}</td>
+                    <td className={`${td} text-right`}>{n(c.stats.unsubscribed)}</td>
+                    <td className={`${td} text-right`}>{pct(c.stats.bounced, c.stats.sent)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </AdminSection>
+      ) : null}
 
       <AdminSection
         title="Import contacts"

@@ -514,6 +514,14 @@ test("closed beta: a new account applies, waits, is approved by an admin and get
       "href",
       /^https:\/\/wa\.me\/919876543210\?text=Hi%20Beta!.*Pro%20free%20for%2030%20days/,
     )
+    // B.7: first missions and the beta emails, per tester; the automatic emails on /admin/email.
+    await expect(list.getByText("Missions 0/3:")).toBeVisible()
+    await page.goto("/admin/email")
+    await expect(page.getByRole("heading", { name: "Automatic: beta testers" })).toBeVisible()
+    await page.getByRole("link", { name: "Beta welcome", exact: true }).click()
+    await expect(page.getByRole("heading", { name: "Beta welcome (automatic)" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Pause" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Stop for good" })).toHaveCount(0)
 
     // In: Code, Community and courses open, with Pro.
     await t.goto("/beta?from=%2Fcode%2Fproblems")

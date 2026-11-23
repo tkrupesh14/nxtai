@@ -5,7 +5,7 @@ import { AdminHeading, AdminSection, Pill, Tile, when } from "@/components/admin
 import { BetaDecideForm } from "@/components/learn/admin-beta"
 import { Button } from "@/components/site/ui/button"
 import { Input } from "@/components/site/ui/input"
-import { BETA_PER_PAGE, getBetaList, getFeedbackList, requireAdmin, type BetaFilter } from "@/lib/admin/data"
+import { BETA_PER_PAGE, getBetaList, getFeedbackList, requireAdmin, type BetaFilter, type BetaRow } from "@/lib/admin/data"
 import { BETA_DEVICES, BETA_ROLES } from "@/lib/beta/options"
 import { betaWelcomeMessage, whatsappLink } from "@/lib/beta/whatsapp"
 
@@ -24,6 +24,49 @@ const SHOW: { id: BetaFilter; label: string }[] = [
 ]
 const STATUS = { waiting: { label: "Waiting", tone: "warn" }, approved: { label: "Approved", tone: "primary" }, declined: { label: "Declined", tone: "muted" } } as const
 const label = (list: { id: string; label: string }[], id: string | null) => (id ? (list.find((x) => x.id === id)?.label ?? id) : "—")
+const MISSIONS = [
+  { key: "course", label: "Course" },
+  { key: "lesson", label: "Lesson" },
+  { key: "problem", label: "Coding problem" },
+] as const
+const EMAILS = [
+  { slug: "beta-welcome", label: "Welcome" },
+  { slug: "beta-reminder-1", label: "Reminder 1" },
+  { slug: "beta-reminder-2", label: "Reminder 2" },
+] as const
+
+/** An approved tester's first missions, last visit and the beta emails they got (migration 049). */
+function TesterProgress({ r }: { r: BetaRow }) {
+  if (!r.missions) return null
+  const emails = EMAILS.map((e) => {
+    const sent = r.emails?.find((x) => x.slug === e.slug)
+    if (sent?.sent_at)
+      return `${e.label} ${when(sent.sent_at)}${sent.status === "bounced" ? " · bounced" : sent.clicked_at ? " · clicked" : sent.opened_at ? " · opened" : " · not opened"}`
+    if (sent && sent.status !== "sent") return `${e.label} not sent yet`
+    if (e.slug === "beta-welcome" && r.welcome_sent_at) return `Welcome ${when(r.welcome_sent_at)} (approval email, not tracked)`
+    return null
+  }).filter(Boolean)
+  const done = MISSIONS.filter((m) => r.missions![m.key]).length
+  return (
+    <div className="grid gap-1 rounded-md bg-muted/40 px-3 py-2 text-xs">
+      <p>
+        <span className="font-medium">Missions {done}/3:</span>{" "}
+        {MISSIONS.map((m, i) => (
+          <span key={m.key} className={r.missions![m.key] ? "text-foreground" : "text-muted-foreground"}>
+            {i ? " · " : ""}
+            {r.missions![m.key] ? "✓" : "○"} {m.label}
+          </span>
+        ))}
+        <span className="text-muted-foreground"> · last on Krpex: {r.last_seen ? when(r.last_seen) : "not since tracking started"}</span>
+      </p>
+      <p className="text-muted-foreground">
+        <span className="font-medium text-foreground">Emails:</span> {emails.length ? emails.join(" — ") : "none yet"}
+        {done < 3 && (r.nudges_sent ?? 0) < 2 ? "" : (r.nudges_sent ?? 0) >= 2 ? " · no more reminders" : " · all missions done, no reminders"}
+      </p>
+    </div>
+  )
+}
+
 const tabClass = (on: boolean) => `rounded-full border px-3 py-1 ${on ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`
 
 export default async function AdminBeta({ searchParams }: { searchParams: Promise<Params> }) {
@@ -183,6 +226,7 @@ export default async function AdminBeta({ searchParams }: { searchParams: Promis
                     ) : r.note ? (
                       <p className="text-xs text-muted-foreground">Note: {r.note}</p>
                     ) : null}
+                    {r.status === "approved" ? <TesterProgress r={r} /> : null}
                     {r.status === "approved" && r.whatsapp ? (
                       <p>
                         <Button asChild size="sm" variant="outline">

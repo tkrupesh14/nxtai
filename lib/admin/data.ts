@@ -274,7 +274,16 @@ export type BetaRow = {
   decided_by: string | null
   last_sign_in_at: string | null
   plan: string
+  // migration 049 (approved testers)
+  last_seen?: string | null
+  missions?: { course: boolean; lesson: boolean; problem: boolean } | null
+  welcome_sent_at?: string | null
+  nudges_sent?: number
+  last_nudge_at?: string | null
+  emails?: BetaEmail[] | null
 }
+/** A beta welcome or reminder email (automatic campaigns beta-welcome, beta-reminder-1, beta-reminder-2). */
+export type BetaEmail = { slug: string; status: string; sent_at: string | null; opened_at: string | null; clicked_at: string | null }
 export type BetaSource = { ref: string | null; applied: number; waiting: number; approved: number; active_7d: number }
 export type BetaList = {
   closed: boolean
@@ -339,6 +348,7 @@ export type EmailStats = {
   unsubscribed: number
   signed_up: number
   applied: number
+  came_back?: number // migration 049
 }
 export type EmailCampaignStatus = "draft" | "sending" | "paused" | "done"
 export type EmailCampaignSummary = {
@@ -347,6 +357,8 @@ export type EmailCampaignSummary = {
   name: string
   subject: string
   status: EmailCampaignStatus
+  /** "automatic": the beta welcome and reminders (migration 049), sent by their own job. */
+  kind?: "campaign" | "automatic"
   paused_reason: string | null
   created_at: string
   started_at: string | null
@@ -378,9 +390,10 @@ export type EmailRecipient = {
   error: string | null
   signed_up: boolean
   applied: boolean
+  came_back?: boolean // migration 049
 }
 export type EmailCampaign = {
-  campaign: { id: string; slug: string; name: string; subject: string; preview: string; body: string; from_name: string; tags: string[]; status: EmailCampaignStatus; paused_reason: string | null; created_at: string; started_at: string | null; finished_at: string | null }
+  campaign: { id: string; slug: string; name: string; subject: string; preview: string; body: string; from_name: string; tags: string[]; status: EmailCampaignStatus; kind?: "campaign" | "automatic"; paused_reason: string | null; created_at: string; started_at: string | null; finished_at: string | null }
   audience: number | null
   stats: EmailStats
   health: { sent: number; bounced: number; complained: number; bounce_rate: number; complaint_rate: number; unhealthy: boolean }

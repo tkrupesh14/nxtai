@@ -130,6 +130,11 @@ export default function PrivacyPage() {
               Activity tracking and recordings happen only for approved testers who agreed to them on the application
               form, and only while the beta lasts.
             </p>
+            <p className="mt-2">
+              Approved testers get a welcome email and, if they haven&apos;t been back, up to two reminders. For these we
+              record whether they were delivered, opened (approximate) and whether a link was clicked. Each has an
+              unsubscribe link, and turning off notification emails in your settings stops them too.
+            </p>
           </li>
           <li id="email-updates" className="scroll-mt-24">
             <strong>Email updates (people from our community):</strong> if you signed up with us for an event or

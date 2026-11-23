@@ -5,6 +5,7 @@ import { CampaignControl, CampaignEditor, TestSendButton } from "@/components/ad
 import { EMAIL_STATUS, n, pct } from "@/components/admin/email-ui"
 import { AdminHeading, AdminSection, Pill, th, td, Tile, when } from "@/components/admin/ui"
 import { EMAIL_PER_PAGE, getEmailCampaign, requireAdmin } from "@/lib/admin/data"
+import { renderBetaNudge, type BetaStep } from "@/lib/email/beta-nudge"
 import { renderCampaign } from "@/lib/email/campaign"
 
 export const metadata = { title: "Campaign — Email — Admin — Krpex" }
@@ -21,7 +22,12 @@ const FILTERS = [
   { id: "bounced", label: "Bounced" },
   { id: "complained", label: "Spam" },
   { id: "failed", label: "Not sent" },
+  { id: "came_back", label: "Came back" },
 ] as const
+const AUTO_STEP: Record<string, BetaStep> = { "beta-welcome": "welcome", "beta-reminder-1": "nudge1", "beta-reminder-2": "nudge2" }
+// Automatic (beta) emails: no sign-ups or applications to count; "came back" is what matters.
+const AUTO_FILTERS = new Set(["all", "opened", "not_opened", "clicked", "came_back", "unsubscribed", "bounced", "complained", "failed"])
+const SAMPLE_MISSIONS = { course: true, lesson: false, problem: false }
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const STATE: Record<string, string> = { queued: "Waiting", sending: "Sending", sent: "Sent", failed: "Failed", skipped: "Not sent", bounced: "Bounced", complained: "Spam" }
 const tabClass = (on: boolean) => `rounded-full border px-3 py-1 ${on ? "border-primary bg-primary/10 text-primary" : "text-muted-foreground hover:text-foreground"}`
@@ -39,7 +45,14 @@ export default async function AdminEmailCampaign({ params, searchParams }: { par
 
   const c = data.campaign
   const s = data.stats
-  const preview = renderCampaign(c, { name: "Asha Rao", token: null })
+  const auto = c.kind === "automatic"
+  const step = AUTO_STEP[c.slug]
+  const preview =
+    auto && step
+      ? renderBetaNudge({ step, name: "Asha Rao", missions: step === "welcome" ? { course: false, lesson: false, problem: false } : SAMPLE_MISSIONS, proUntil: new Date(Date.now() + 25 * 86_400_000).toISOString(), token: null })
+      : renderCampaign(c, { name: "Asha Rao", token: null })
+  const filters = FILTERS.filter((f) => (auto ? AUTO_FILTERS.has(f.id) : f.id !== "came_back"))
+  const status = auto ? { label: c.status === "sending" ? "On" : "Paused", tone: c.status === "sending" ? ("primary" as const) : ("warn" as const) } : EMAIL_STATUS[c.status]
   const pages = Math.max(1, Math.ceil(data.total / EMAIL_PER_PAGE))
   const href = (o: { show?: string; page?: number }) => {
     const qs = new URLSearchParams()
@@ -51,15 +64,21 @@ export default async function AdminEmailCampaign({ params, searchParams }: { par
 
   return (
     <>
-      <AdminHeading title={c.name} note={c.subject ? `Subject: ${c.subject}` : undefined} errors={[error]} />
+      <AdminHeading
+        title={c.name}
+        note={auto ? `Sent automatically to approved beta testers: ${c.body} The text is in the code (lib/email/beta-nudge.ts).` : c.subject ? `Subject: ${c.subject}` : undefined}
+        errors={[error]}
+      />
       <p className="flex flex-wrap items-center gap-3 text-sm">
         <Link href="/admin/email" className="text-primary hover:underline">
           ← Email
         </Link>
-        <Pill tone={EMAIL_STATUS[c.status].tone}>{EMAIL_STATUS[c.status].label}</Pill>
-        <span className="text-muted-foreground">
-          {c.tags.length ? `To tags: ${c.tags.join(", ")}` : "To every contact"} · links carry ?ref=email-{c.slug}
-        </span>
+        <Pill tone={status.tone}>{status.label}</Pill>
+        {auto ? null : (
+          <span className="text-muted-foreground">
+            {c.tags.length ? `To tags: ${c.tags.join(", ")}` : "To every contact"} · links carry ?ref=email-{c.slug}
+          </span>
+        )}
       </p>
 
       {c.status === "draft" ? (
@@ -84,8 +103,17 @@ export default async function AdminEmailCampaign({ params, searchParams }: { par
             <Tile label="Delivered" value={pct(s.delivered, s.sent)} sub={`${n(s.delivered)} confirmed by SES`} />
             <Tile label="Opened" value={pct(s.opened, s.sent)} sub={`${n(s.opened)} · approximate`} />
             <Tile label="Clicked" value={pct(s.clicked, s.sent)} sub={n(s.clicked)} />
-            <Tile label="Created an account" value={n(s.signed_up)} sub="after the email" />
-            <Tile label="Applied to the beta" value={n(s.applied)} sub="after the email" />
+            {auto ? (
+              <>
+                <Tile label="Came back to Krpex" value={pct(s.came_back ?? 0, s.sent)} sub={`${n(s.came_back)} after the email`} />
+                <Tile label="Not sent" value={n(s.failed + s.skipped)} sub="3 failed tries" />
+              </>
+            ) : (
+              <>
+                <Tile label="Created an account" value={n(s.signed_up)} sub="after the email" />
+                <Tile label="Applied to the beta" value={n(s.applied)} sub="after the email" />
+              </>
+            )}
             <Tile label="Bounced" value={pct(s.bounced, s.sent)} sub={`${n(s.bounced)} · keep under 5%`} />
             <Tile label="Unsubscribed · spam" value={`${n(s.unsubscribed)} · ${n(s.complained)}`} sub="spam: keep under 0.1%" />
           </div>
@@ -97,7 +125,7 @@ export default async function AdminEmailCampaign({ params, searchParams }: { par
           {c.status !== "done" ? (
             <div className="flex flex-wrap gap-3">
               {c.status === "sending" ? <CampaignControl id={id} action="pause" /> : <CampaignControl id={id} action="resume" variant="default" />}
-              <CampaignControl id={id} action="stop" variant="destructive" />
+              {auto ? null : <CampaignControl id={id} action="stop" variant="destructive" />}
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">Finished {when(c.finished_at)}.</p>
@@ -105,7 +133,7 @@ export default async function AdminEmailCampaign({ params, searchParams }: { par
 
           <AdminSection title={`People (${n(data.total)})`}>
             <nav aria-label="Filter" className="mb-4 flex flex-wrap gap-2 text-sm">
-              {FILTERS.map((f) => (
+              {filters.map((f) => (
                 <Link key={f.id} href={href({ show: f.id })} aria-current={f.id === show ? "page" : undefined} className={tabClass(f.id === show)}>
                   {f.label}
                 </Link>
@@ -141,7 +169,7 @@ export default async function AdminEmailCampaign({ params, searchParams }: { par
                         <td className={td}>{when(r.sent_at)}</td>
                         <td className={td}>{r.opened_at ? `${when(r.opened_at)}${r.opens > 1 ? ` (${r.opens}×)` : ""}` : "—"}</td>
                         <td className={td}>{r.clicked_at ? `${when(r.clicked_at)}${r.clicks > 1 ? ` (${r.clicks}×)` : ""}` : "—"}</td>
-                        <td className={td}>{r.applied ? "Applied to the beta" : r.signed_up ? "Created an account" : "—"}</td>
+                        <td className={td}>{auto ? (r.came_back ? "Came back to Krpex" : "—") : r.applied ? "Applied to the beta" : r.signed_up ? "Created an account" : "—"}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -161,7 +189,10 @@ export default async function AdminEmailCampaign({ params, searchParams }: { par
         </>
       )}
 
-      <AdminSection title="Preview" description={`From “${c.from_name}” <hello@news.krpex.in> · “${preview.subject || "(no subject)"}” · shown with a sample name.`}>
+      <AdminSection
+        title="Preview"
+        description={`From “${c.from_name}” <hello@news.krpex.in> · “${preview.subject || "(no subject)"}” · shown with a sample name${auto && step !== "welcome" ? " and one mission done" : ""}.`}
+      >
         <iframe title="Email preview" srcDoc={preview.html} sandbox="" className="h-[640px] w-full rounded-lg border bg-white" />
       </AdminSection>
     </>
