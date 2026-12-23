@@ -23,8 +23,9 @@ test("an invited professor joins, uploads and publishes material", async ({ page
   await page.goto("/teach")
   await expect(page.getByText(/This space is for professors invited by Krpex/)).toBeVisible()
 
-  const email = localSql("select email from auth.users order by created_at desc limit 1")
-  expect(email).toMatch(/@example\.com$/)
+  // Identify the signed-in learner even when other suites have created accounts.
+  await page.goto("/account")
+  const email = await page.getByText(/^learner-\d+@example\.com$/).innerText()
   localSql(`insert into private.admins (user_id) select id from auth.users where email = '${email.replace(/'/g, "")}' on conflict do nothing`)
 
   // Admin creates an invite; the link is shown once.
@@ -326,7 +327,8 @@ test("a live professor's AI version teaches a learner's course from their materi
 
   // The learner's open chat shows the reply without a reload.
   await expect(page.getByText("Reply from Dr. Test Professor, the real professor")).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByText("Because a number keeps us honest: guesses feel right until we check.")).toBeVisible()
+  const chat = page.getByRole("dialog", { name: "Ask Dr. Test Professor (AI)" })
+  await expect(chat.getByText("Because a number keeps us honest: guesses feel right until we check.")).toBeVisible()
   await teach.close()
 
   // Notifications (9.2): the bell lists them; one opens the lesson with the chat.

@@ -18,6 +18,7 @@ test("a learner claims a handle, shares a public profile and can hide it again",
   await expect(section.getByText("Links in your name or bio unlock at level 4.")).toBeVisible()
 
   await section.getByLabel("Bio (optional)").fill("Learning Python on Krpex")
+  await section.getByLabel(/Make my profile public/).check()
   await section.getByRole("button", { name: "Claim handle" }).click()
   await expect(section.getByText("Saved. Your profile is public.")).toBeVisible()
   await section.getByRole("link", { name: "View your public profile" }).click()
