@@ -90,7 +90,7 @@ Next.js 15.2.4 had a React Server Components remote-code-execution flaw. Between
 4. **F — Catalog courses and narration** (ready-made courses per category; audio narration).
 5. Regenerate lesson / report a problem; course archive and delete; stream lesson text.
 6. Doc upload → lessons from the learner's material; module tests, final exam, certificates.
-7. ✅ XP and levels (5.7, migration 026). Next: streak freeze + level rewards (5.7b), then coding practice in the browser (5.4), communities (5.6). Mock interviews (5.5) parked until we plan a real interview experience. See **XP and rewards** below.
+7. ✅ XP and levels (5.7, migration 026). Next: streak freeze + level rewards (5.7b), then coding practice in the browser (5.4), communities (5.6). See **XP and rewards** below. Mock interviews (5.5) now have a coding pilot, described under **Mock interviews**.
 
 ### XP and rewards (planned 2026-11-07)
 
@@ -174,6 +174,14 @@ Built once, generic, so courses reuse it:
 **Phase 7 — Contests and leagues.** Weekly 90-minute contest (4 problems) and the opt-in weekly leagues from the XP plan. Browser grading can be faked, so contest submissions are re-checked on a separate small runner box (containers, no network, CPU and memory limits) before ranking; practice stays in the browser.
 
 **Phase 8 — More languages and playgrounds (was F).** SQL practice (SQLite in the browser), an HTML/CSS/JS playground with live preview, C/C++/Java on the Phase 7 contest runner if learners ask for it.
+
+### Mock interviews (5.5)
+
+The pilot is a 30-minute round in Krpex Code for approved beta testers. Choose Easy or Medium and Python or JavaScript. The AI interviewer asks up to eight follow-ups about the problem, approach, code and tests. Learners can run examples and custom inputs in the browser. The round ends with private, evidence-based feedback and two practice steps. Voice, behavioral rounds and paid access are later decisions.
+
+Migration 050 keeps attempts and conversations private and enforces the deadline, one start per tester per IST day and ten starts across the pilot per IST day. Drafts survive refresh, and an expired round uses its last saved draft. Test results are browser-reported. Practice submissions and XP are separate.
+
+The flag `KRPEX_MOCK_INTERVIEWS=1` is off by default. Apply migration 050 through the usual Supabase workflow, verify against isolated Supabase and the fake AI provider, then enable after the pending Krpex release is unblocked. Check completion, report failures and interview AI usage during the pilot.
 
 ### Closed beta (planned 2026-11-14)
 

@@ -2,6 +2,7 @@ import Link from "next/link"
 
 import { ThemeToggle } from "@/components/site/theme-toggle"
 import { Button } from "@/components/site/ui/button"
+import { interviewsEnabled } from "@/lib/code/interview-server"
 import { codeLinks } from "@/lib/code/host"
 import { displayNameFor, getSignedInUser, initialsFor } from "@/lib/supabase/profile"
 import { BetaBadge } from "@/components/site/beta-badge"
@@ -33,6 +34,11 @@ export async function CodeHeader() {
             <Link href={links.code("/playground")} className="text-muted-foreground transition-colors hover:text-foreground">
               Playground
             </Link>
+            {interviewsEnabled() && (
+              <Link href={links.code("/interviews")} className="text-muted-foreground transition-colors hover:text-foreground">
+                Mock interviews
+              </Link>
+            )}
             <a href={links.main("/learn")} className="text-muted-foreground transition-colors hover:text-foreground">
               My courses
             </a>

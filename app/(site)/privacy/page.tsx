@@ -50,6 +50,12 @@ export default function PrivacyPage() {
             code you sent.
           </li>
           <li>
+            <strong>Mock interviews (Krpex Code):</strong> we save your draft, conversation, browser example results and
+            AI feedback so you can resume or review your interview. Your code and conversation are sent to our AI provider
+            for follow-up questions and feedback. You can delete the interview from your private history. A start still counts
+            toward the daily allowance after you delete it. Interview pages are excluded from session replay.
+          </li>
+          <li>
             <strong>Public profile (optional):</strong> if you claim a handle, we store it with the display name and bio
             you choose. Your profile is private unless you make it public. A public profile at community.krpex.in/u/your-handle
             shows that name and bio, your level, XP, streak, how many coding problems you solved, your coding activity,
@@ -185,8 +191,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>OpenRouter and the AI model providers it routes to (such as OpenAI)</strong>: your learning profile,
-            course outline, questions, the relevant parts of any material you uploaded, and the code you send to the AI
-            coach are sent to generate content. Don&apos;t include sensitive personal information
+            course outline, questions, the relevant parts of any material you uploaded, the code you send to the AI coach,
+            and mock interview code and conversations are sent to generate content. Don&apos;t include sensitive personal information
             (such as health or financial details) in your goals or questions.
           </li>
           <li>

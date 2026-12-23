@@ -131,6 +131,21 @@ function contentFor(name, prompt) {
       const failing = /<failing_test>\nInput: ([^\n]*)/.exec(prompt)?.[1]
       return { reply: `Fake coach (${mode})${failing ? ` about input ${failing}` : ""}: think about what each step does.` }
     }
+    case "interview_follow_up":
+      if (prompt.includes("INVALID-QUESTION")) return { question: "You should use a solution." }
+      return { question: "What would you expect your code to return for the smallest input?" }
+    case "interview_report": {
+      const interview = JSON.parse(prompt)
+      const answer = interview.transcript.at(-1)?.answer ?? ""
+      const missing = { source: "none", feedback: "", quote: "" }
+      return {
+        rubric: {
+          understanding: { source: "answer", feedback: "You described the shape of the input.", quote: answer },
+          approach: missing, implementation: missing, testing: missing, complexity: missing,
+        },
+        nextSteps: { first: "Name one boundary case.", second: "Explain the cost of your main loop." },
+      }
+    }
     default:
       return null
   }

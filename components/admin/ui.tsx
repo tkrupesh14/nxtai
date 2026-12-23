@@ -20,6 +20,8 @@ export const AI_FEATURES: Record<string, string> = {
   final_exam: "Final exams",
   professor_reply: "Professor answers",
   coach_reply: "Coding coach",
+  interview_follow_up: "Mock interview follow-ups",
+  interview_report: "Mock interview reports",
 }
 export const aiFeature = (kind: string) => AI_FEATURES[kind] ?? kind
 export const when = (iso: string | null) =>

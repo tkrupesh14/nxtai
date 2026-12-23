@@ -5,6 +5,7 @@ import { FeedList } from "@/components/community/feed-list"
 import { Button } from "@/components/site/ui/button"
 import { getBetaStatus } from "@/lib/beta/access"
 import { getMyProgress, getPlanState } from "@/lib/code/data"
+import { interviewsEnabled } from "@/lib/code/interview-server"
 import { codeLinks } from "@/lib/code/host"
 import { nextInPlan, PLANS, planBySlug, planProblems } from "@/lib/code/plans"
 import { PROBLEM_SUMMARIES } from "@/lib/code/problems"
@@ -74,6 +75,11 @@ export default async function CodeHome() {
               <Button asChild size="lg" variant="outline">
                 <Link href={links.code("/playground")}>Open the playground</Link>
               </Button>
+              {interviewsEnabled() && (
+                <Button asChild variant="outline">
+                  <Link href={links.code("/interviews")}>Mock interviews</Link>
+                </Button>
+              )}
             </div>
             <p className="mt-4 text-sm text-muted-foreground">Free · no install · Python loads once (about 12 MB), then it&apos;s quick</p>
           </>

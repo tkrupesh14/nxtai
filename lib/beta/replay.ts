@@ -9,12 +9,14 @@ import type { FeedbackSite } from "@/lib/feedback/options"
 
 const PROJECT = process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID ?? ""
 
-/** No recordings here: account and payments, admin, the professor portal and sign-in pages. */
+/** No recordings here: account and payments, admin, the professor portal and sign-in pages, and mock interviews. */
 const PRIVATE = /^\/(account|admin|teach|login|create-account|forgot-password|reset-password|auth)(\/|$)/
 
 let state: "off" | "on" | "stopped" = "off"
 
-export const replayAllowed = (path: string) => Boolean(PROJECT) && !PRIVATE.test(path)
+const INTERVIEW = /^\/(?:code\/)?interviews(?:\/|$)/
+
+export const replayAllowed = (path: string) => Boolean(PROJECT) && !PRIVATE.test(path) && !INTERVIEW.test(path)
 
 /** Starts recording this page load (once). */
 export function startReplay(site: FeedbackSite, code: string) {
